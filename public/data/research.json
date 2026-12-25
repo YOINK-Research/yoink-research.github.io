@@ -1,0 +1,187 @@
+{
+  "asOf": "2026-12-26",
+  "notice": "No kernel has been executed on a K200 yet. Every result here says where it was obtained.",
+  "statuses": {
+    "PLANNED": "Scope written. No code.",
+    "IN DEVELOPMENT": "Code exists. Not run on its target hardware.",
+    "EXPERIMENTAL": "Measured on target hardware by the author. Not independently reproduced.",
+    "VERIFIED": "Reproduced by someone other than the author."
+  },
+  "materials": {
+    "findings": "Research findings",
+    "docs": "Technical documentation",
+    "diagram": "Architecture diagram",
+    "source": "Source code",
+    "bench": "Benchmark data",
+    "repro": "Reproduction instructions"
+  },
+  "private": "Private repository. Not yet public.",
+  "entries": [
+    {
+      "id": "001",
+      "slug": "kl1-compute-runtime",
+      "title": "KL1 Compute Runtime",
+      "status": "IN DEVELOPMENT",
+      "target": "Kunlun K200, XRE 4.33",
+      "obtained": "CPU device model",
+      "abstract": "A synchronous runtime that owns device enumeration, buffer lifetime and host transfers on first-generation Kunlun silicon. It has one contract and two backends: a CPU device model used for regression, and the vendor's XRE 4.33 library for the card itself.",
+      "findings": [
+        "Allocation, split copies and FP32 summation pass on 1, 2 and 8 virtual devices, with a different 4,195,328-byte pattern on each.",
+        "A failed or uncertain transfer quarantines its device. Later submissions and frees on it are refused, and nothing is retried silently.",
+        "XRE 4.33.0.1 and 5.7.0.0 each export 56 public functions with the xpu_ prefix. Only 39 names are common to both, so one cannot be swapped for the other."
+      ],
+      "limit": "The transfer test links against XRE 4.33 for Linux x86-64. It has not been run on a card. Real HBM, copy, wait and reset behaviour are unknown.",
+      "docs": { "state": "private", "items": ["RFC 001: Linux compute and models", "RFC 003: device model contract"] },
+      "source": { "state": "private", "items": ["runtime/include/yrt/runtime.hpp", "runtime/include/yrt/scam.hpp", "runtime/include/yrt/xre4.hpp"] },
+      "bench": { "state": "none", "note": "No device timing exists yet." },
+      "repro": { "state": "private", "steps": ["sh tests/run_host.sh", "SANITIZE=1 sh tests/run_host.sh"], "note": "Needs Python 3.9 or later and a C11 and C++17 compiler. No vendor SDK, no card." },
+      "diagram": {
+        "caption": "Solid paths are exercised by the test suite. Dashed paths compile and link, and have not run.",
+        "nodes": [["t", 0, 0, 5, 2, "Transfer test", "C++17"], ["p", 7, 0, 5, 2, "torch_ypu", "allocator"], ["y", 3, 4, 6, 2, "YRT", "buffers, copies, stats"], ["s", 0, 8, 5, 2, "Device model", "4 cards, 8 devices"], ["x", 7, 8, 5, 2, "XRE 4.33", "libxpurt.so.1", 1], ["h", 0, 12, 5, 2, "Host memory", ""], ["k", 7, 12, 5, 2, "K200", "2 devices a card", 1]],
+        "edges": [["t", "y"], ["p", "y"], ["y", "s"], ["y", "x", 1], ["s", "h"], ["x", "k", 1]]
+      }
+    },
+    {
+      "id": "002",
+      "slug": "pytorch-integration",
+      "title": "PyTorch Accelerator Integration",
+      "status": "IN DEVELOPMENT",
+      "target": "PyTorch 2.8, PrivateUse1",
+      "obtained": "CPU device model, macOS arm64",
+      "abstract": "An out-of-tree PyTorch device. Tensors, views, copies and autograd run against the device model, and compute falls back to CPU reference kernels on purpose, so every result has a twin that is known to be right before a hardware kernel replaces it.",
+      "findings": [
+        "Five device tests pass. They cover ordering, thread guards, aliasing views, bounds, out-of-memory, mixed devices and gradients.",
+        "A policy MLP, a small CNN and a one-block decoder each take three optimiser steps. A checkpoint after the first step resumes to the same outputs, gradients, weights and AdamW state, within 1e-5 relative.",
+        "One layer on each of eight devices, chained, matches the outputs and parameter gradients of a single CPU model.",
+        "SwiGLU at TinyLlama size, 2,048 by 5,632, differs from the CPU reference by exactly 0 at batch 1, 32 and 128."
+      ],
+      "limit": "No kernel for the card is registered. The device model says nothing about KL1 arithmetic, speed or power.",
+      "docs": { "state": "private", "items": ["RFC 001: Linux compute and models", "RFC 003: device model contract"] },
+      "source": { "state": "private", "items": ["bindings/torch/scam.cpp", "python/torch_ypu/__init__.py", "examples/scam_models.py"] },
+      "bench": { "state": "none", "note": "CPU reference kernels are not benchmarked." },
+      "repro": { "state": "private", "steps": ["python3 -m venv .venv && . .venv/bin/activate", "python -m pip install 'torch==2.8.0' 'numpy==2.0.2'", "PYTHON=python sh tests/run_scam.sh"], "note": "Recorded on macOS arm64, Python 3.9.6, PyTorch 2.8.0." },
+      "diagram": {
+        "caption": "Compute is routed to CPU reference kernels until a card kernel passes against them.",
+        "nodes": [["m", 3, 0, 6, 2, "PyTorch model", "forward, backward, step"], ["t", 3, 4, 6, 2, "torch_ypu", "device ypu:N"], ["a", 0, 8, 5, 2, "YRT allocator", "views share storage"], ["f", 7, 8, 5, 2, "ATen reference", "explicit fallback"], ["c", 0, 12, 5, 2, "Host memory", ""], ["k", 7, 12, 5, 2, "Card kernels", "none registered", 1]],
+        "edges": [["m", "t"], ["t", "a"], ["t", "f"], ["a", "c"], ["f", "k", 1]]
+      }
+    },
+    {
+      "id": "003",
+      "slug": "tiled-rasterization",
+      "title": "Tiled Rasterization on AI Accelerators",
+      "status": "IN DEVELOPMENT",
+      "target": "KL1 cluster cores, 4 × 8 workers",
+      "obtained": "CPU differential test, vendor compiler",
+      "abstract": "Triangle coverage and depth, evaluated in tiles of 16 by 16 pixels on the accelerator's general-purpose cores. The host sets up edge equations at 1/256 pixel. Each worker loads 64-byte packets, tests every sample and writes back a finished tile.",
+      "findings": [
+        "Six kernel variants compile for KL1 with the vendor toolchain. Two builds gave the same six SHA-256 hashes.",
+        "Each variant agrees with an independent 64-bit reference on 60,000 four-tile scenes and 15,000 split triangle fans.",
+        "The largest stack frame is 6,656 bytes. The local stack limit is 16,256.",
+        "1280 × 720 is 3,600 tiles. At 30 frames a second, 32 workers at 900 MHz have about 1,042 cycles for each pixel of one layer, before any memory stall. That is arithmetic, not a measurement."
+      ],
+      "limit": "No card has drawn a pixel. Shading, clipping, textures and display output are not implemented.",
+      "docs": { "state": "private", "items": ["RFC 002: Windows graphics"] },
+      "source": { "state": "private", "items": ["graphics/raster/tile.xpu", "graphics/raster/setup.hpp", "graphics/raster/tile_packet.h"] },
+      "bench": {
+        "state": "data",
+        "title": "Kernel builds",
+        "note": "Build output only. Frame and image sizes, not speed.",
+        "columns": ["Packets per load", "Path", "Stack frame", "Image"],
+        "rows": [["1", "Scalar", "2,240 B", "1,516 B"], ["1", "SIMD", "2,624 B", "2,100 B"], ["16", "Scalar", "3,200 B", "1,588 B"], ["16", "SIMD", "3,584 B", "2,268 B"], ["64", "Scalar", "6,272 B", "1,584 B"], ["64", "SIMD", "6,656 B", "2,272 B"]]
+      },
+      "repro": { "state": "private", "steps": ["python3 tools/verify_sdk.py --xtdk \"$XTDK_TAR\"", "sh tools/build_tile.sh build/kl1", "diff -u evidence/kl1-build.csv build/kl1/kl1-build.csv"], "note": "The vendor toolchain is not redistributed. The script checks its hash first." },
+      "diagram": {
+        "caption": "One CPU path and one accelerator path share the same pixel loop.",
+        "nodes": [["v", 0, 0, 5, 2, "Vertices", "1/256 pixel"], ["s", 7, 0, 5, 2, "Edge setup", "top-left rule"], ["b", 7, 4, 5, 2, "Tile packets", "64 B, 128 a tile"], ["c", 0, 4, 5, 2, "CPU loop", "reference"], ["w", 7, 8, 5, 2, "KL1 workers", "coverage, depth", 1], ["d", 0, 8, 5, 2, "Compare", "every pixel"], ["o", 7, 12, 5, 2, "Tile store", "256 pixels", 1]],
+        "edges": [["v", "s"], ["s", "b"], ["b", "c"], ["b", "w", 1], ["c", "d"], ["w", "o", 1]]
+      }
+    },
+    {
+      "id": "004",
+      "slug": "model-compression",
+      "title": "Hardware-Aware Model Compression",
+      "status": "IN DEVELOPMENT",
+      "target": "INT16 and Q4_0 on 8 GB devices",
+      "obtained": "CPU simulation",
+      "abstract": "Which number formats survive the hardware they are sent to. INT16 matrix products are simulated against double precision, and a placement planner computes whether a compressed model fits each device's memory before anything is loaded.",
+      "findings": [
+        "For a 2,048 by 5,632 SwiGLU block, INT16 output stays within 1.25 to 2.11 × 10⁻⁴ relative L2 of double precision. Between 0.78% and 4.04% of its elements still miss the strict per-element tolerance.",
+        "With one scale for each operand, about 1% of outliers at 50 times normal size damages rows that contain none of them: 58% to 69% of those elements leave tolerance.",
+        "Whole-matrix error hides this. At 200 times, total relative L2 stays below 4 × 10⁻⁴ while about 90% of the untouched rows' elements are out."
+      ],
+      "limit": "Synthetic inputs. The vendor library's scaling and accumulation are not known, so these are not predictions of K200 error.",
+      "docs": { "state": "private", "items": ["RFC 001, section 9: numerical criteria"] },
+      "source": { "state": "private", "items": ["tests/precision.cpp", "tools/plan.py"] },
+      "bench": {
+        "state": "data",
+        "title": "Effect of outliers on rows without outliers",
+        "note": "INT16, one scale for each operand, 3 seeds, inner dimension 8,192 and 28,672. Simulated on CPU.",
+        "columns": ["Outlier scale", "Relative L2", "Elements out of tolerance"],
+        "rows": [["1 ×", "0.55 to 0.67 × 10⁻⁴", "0 to 0.49%"], ["50 ×", "14.6 to 20.0 × 10⁻⁴", "57.6 to 69.3%"], ["200 ×", "57.9 to 75.2 × 10⁻⁴", "88.6 to 90.9%"]]
+      },
+      "repro": { "state": "private", "steps": ["c++ -std=c++17 -O3 tests/precision.cpp -lblas -o precision", "./precision --full > local-cpu.csv", "./precision --stress > local-stress.csv"], "note": "On macOS, link with -framework Accelerate in place of -lblas." },
+      "diagram": {
+        "caption": "The planner and the precision test are independent. A format has to pass both.",
+        "nodes": [["r", 0, 0, 5, 2, "FP64 product", "reference"], ["q", 7, 0, 5, 2, "INT16 product", "absmax scale"], ["c", 3, 4, 6, 2, "Error", "element, row, matrix"], ["m", 0, 8, 5, 2, "Model profile", "layers, formats"], ["p", 7, 8, 5, 2, "Planner", "bytes on each device"], ["f", 3, 12, 6, 2, "Load on card", "", 1]],
+        "edges": [["r", "c"], ["q", "c"], ["m", "p"], ["p", "f", 1], ["c", "f", 1]]
+      }
+    },
+    {
+      "id": "005",
+      "slug": "workload-profiling",
+      "title": "Accelerator Workload Profiling",
+      "status": "IN DEVELOPMENT",
+      "target": "Kunlun K200, Linux x86-64",
+      "obtained": "Build and link only",
+      "abstract": "Measurement before optimisation. The harness runs the same tile workload in three modes, so that the cost of moving data and the cost of computing on it are never reported as one number.",
+      "findings": [
+        "Three measurement programs compile and link for Linux x86-64.",
+        "A preflight check reads every PCI function, bridge link and module version. It loads nothing and changes nothing.",
+        "A watchdog refuses to start a workload without a live temperature and fan reading, and stops the process group when either goes bad."
+      ],
+      "limit": "No device timing exists yet. There are no performance figures to report.",
+      "docs": { "state": "private", "items": ["RFC 002: tile test, section W0.5", "RFC 001, section 12: placement of four cards"] },
+      "source": { "state": "private", "items": ["bench/tiles.cpp", "tools/preflight.py", "tools/watchdog.py", "tools/ypu-smi"] },
+      "bench": { "state": "none", "note": "Waiting for the first card." },
+      "repro": { "state": "private", "steps": ["python3 tools/preflight.py", "python3 tools/ypu-smi --hardware --json"], "note": "Read-only on any Linux machine. Reports null for anything it cannot confirm." },
+      "diagram": {
+        "caption": "Subtracting modes bounds each cost. It does not isolate pure transfer latency.",
+        "nodes": [["a", 0, 0, 3.8, 2, "Mode 0", "clear, store"], ["b", 4.1, 0, 3.8, 2, "Mode 1", "load, checksum"], ["c", 8.2, 0, 3.8, 2, "Mode 2", "coverage, depth"], ["w", 3, 4, 6, 2, "Watchdog", "temperature, fan"], ["k", 3, 8, 6, 2, "K200", "1 to 3,600 tiles", 1], ["r", 3, 12, 6, 2, "Median and tail", "after warm-up", 1]],
+        "edges": [["a", "w"], ["b", "w"], ["c", "w"], ["w", "k", 1], ["k", "r", 1]]
+      }
+    },
+    {
+      "id": "006",
+      "slug": "megakernels",
+      "title": "Whole-Token Megakernels on Apple Silicon",
+      "status": "EXPERIMENTAL",
+      "target": "Apple M5, 8-core GPU",
+      "obtained": "Measured on the target, 16 GB, macOS 27.2",
+      "abstract": "One decode step of a language model, every layer and the choice of the token, inside a single GPU dispatch. The schedule is written by hand for one model and one chip. SIMD-groups claim work from counters and wait for each other without returning to the CPU.",
+      "findings": [
+        "A 1.2-billion-parameter model decodes at 189.3 tokens a second. With every logit computed, as other engines do, the figure is 168.4, and that is the fair comparison.",
+        "Paired against the fastest engine tested, the fair version is 1.05 times as fast at 25 tokens of prompt (1.02 to 1.06) and 1.04 times at 1,024 (0.90 to 1.05).",
+        "Fusing alone saves about 5% of GPU time for each token: 5.51 ms down to 5.21 ms.",
+        "Prompt reading is slower than that engine at every length tested, by 1.08, 1.16 and 1.13 times, unless inputs are rounded to 8 bits."
+      ],
+      "limit": "One author, one fanless machine. The M5 does not guarantee forward progress between threadgroups. When a wait times out, the launch exits and the remaining tokens are recomputed with ordinary dispatches.",
+      "docs": { "state": "private", "items": ["Design notes: stage program, claimed work, waiting", "Rules for a kernel"] },
+      "source": { "state": "private", "items": ["kernels/m5 (Metal, Python)"], "note": "Apache-2.0 when public." },
+      "bench": {
+        "state": "data",
+        "title": "Decode rate, tokens a second",
+        "note": "EXAONE 4.0 1.2B, 4-bit. Median of 6 rounds of 128 tokens, greedy, engines taking turns. The first row skips logits that cannot win. Compare engines with the second row.",
+        "columns": ["Engine", "25-token prompt", "1,024-token prompt"],
+        "bar": 1,
+        "rows": [["Megakernel", "189.3", "173.9"], ["Megakernel, every logit", "168.4", "155.8"], ["uzu 0.7.16", "159.2", "150.1"], ["MLX 0.33.0", "158.5", "137.2"], ["llama.cpp b13663, Q4_1", "134.8", "125.6"]]
+      },
+      "repro": { "state": "private", "steps": ["uv sync", "uv run pytest kernels/m5/tests", "uv run smk check m5/exaone-4.0-1.2b-4bit --by YOUR_ID"], "note": "Needs an M5 or later, macOS with Metal 4, and uv. The check compares tokens, repeats and speed." },
+      "diagram": {
+        "caption": "153 instructions: five for each of 30 layers, then three that pick the token.",
+        "nodes": [["q", 0, 0, 5, 2, "Q K V", ""], ["a", 7, 0, 5, 2, "Attention", "KV cache"], ["o", 7, 4, 5, 2, "O", "residual, norm"], ["g", 0, 4, 5, 2, "Gate, up", ""], ["d", 0, 8, 5, 2, "Down", "next layer, × 30"], ["s", 7, 8, 5, 2, "Scan, check", "one-bit head"], ["t", 7, 12, 5, 2, "Argmax", "token"]],
+        "edges": [["q", "a"], ["a", "o"], ["o", "g"], ["g", "d"], ["d", "s"], ["s", "t"]]
+      }
+    }
+  ]
+}

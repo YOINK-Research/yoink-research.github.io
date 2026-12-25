@@ -1,0 +1,24 @@
+{
+  "model": "models/y1.glb",
+  "modelStatus": "placeholder",
+  "notice": ["CONCEPTUAL MODEL.", "ENVELOPE AND SPECIFICATIONS FROM PUBLIC SOURCES.", "INTERNAL LAYOUT NOT VERIFIED AGAINST HARDWARE."],
+  "parts": {
+    "heatsink": { "name": "HEATSINK", "lines": ["PASSIVE. NO FAN ON THE CARD", "150 W CARD TDP"], "basis": "HOT CHIPS 32, 2020" },
+    "tim": { "name": "THERMAL INTERFACE", "lines": ["GREASE ON THE PACKAGE", "PADS ON THE POWER STAGES"], "basis": "PUBLISHED TEARDOWN, 2026" },
+    "xpu": { "name": "XPU", "lines": ["KL1, SAMSUNG 14 NM", "2 COMPUTE UNITS, 8 SDNN, 8 CLUSTERS"], "basis": "HOT CHIPS 32, 2020" },
+    "hbm": { "name": "HBM", "lines": ["2 STACKS, 16 GB", "512 GB/S"], "basis": "HOT CHIPS 32, 2020" },
+    "pcb": { "name": "PCB", "lines": ["267 × 98.5 MM CARD", "EPS 12 V, 8 PIN"], "basis": "PUBLISHED TEARDOWN, 2026" },
+    "connector": { "name": "PCIE CONNECTOR", "lines": ["GEN 4 × 8"], "basis": "HOT CHIPS 32, 2020" }
+  },
+  "sticker": {
+    "title": "PREVIOUS OWNERSHIP",
+    "rows": [["MATERIAL", "PAPER"], ["CONDITION", "QUESTIONABLE"], ["REMOVABILITY", "EXCELLENT"]]
+  },
+  "numbers": [
+    { "value": "256", "unit": "TFLOPS FP16" },
+    { "value": "64", "unit": "GB HBM" },
+    { "value": "2,048", "unit": "GB/s MEMORY BANDWIDTH" },
+    { "value": "1,024", "unit": "TOPS INT8" }
+  ],
+  "numbersNote": ["THEORETICAL AGGREGATE SPECIFICATIONS", "ACROSS FOUR KUNLUN K200 ACCELERATORS.", "NOT MEASURED APPLICATION PERFORMANCE."]
+}

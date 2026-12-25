@@ -1,0 +1,21 @@
+{
+  "status": "placeholder",
+  "image": null,
+  "aspect": 0.707,
+  "alt": "Reserved position for the original second-hand transaction receipt. The document has not been supplied yet.",
+  "figure": "FIG. 01 — THE FOUNDING DOCUMENT",
+  "caption": ["DIGITAL TRANSACTION RECEIPT", "2026"],
+  "credit": "PRIVATE COLLECTION OF THE FOUNDER",
+  "placeholder": {
+    "title": "RESERVED FOR ORIGINAL",
+    "known": [
+      ["ITEM", "KUNLUN K200"],
+      ["QUANTITY", "4"],
+      ["TOTAL", "< ₩500,000"],
+      ["YEAR", "2026"]
+    ],
+    "missing": ["SELLER", "BUYER", "DATE", "PAYMENT", "REFERENCE"],
+    "missingLabel": "NOT YET SUPPLIED",
+    "note": ["TEMPORARY ASSET.", "NO TRANSACTION DETAIL ON THIS SHEET", "HAS BEEN RECONSTRUCTED OR INVENTED."]
+  }
+}
