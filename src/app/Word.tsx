@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { WORDS } from '../stage/type';
+import { WORDS } from '../stage/words';
 
 /** A word as outlines, cap height to cap height. Same drawing the stage uses, so page and film never disagree. */
 export function Word({ id, className = '', style, pad = 0 }: { id: string; className?: string; style?: CSSProperties; pad?: number }) {

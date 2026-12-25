@@ -53,10 +53,10 @@ export class CardModel {
   nodes: { part: PartName; mat: string; geo: THREE.BufferGeometry; matrix: THREE.Matrix4 }[] = [];
   private mats = new Map<string, THREE.Material>();
 
-  static async load(url: string): Promise<CardModel> {
+  static async load(url: string, signal?: AbortSignal): Promise<CardModel> {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    const g = await loadModel(loader, url);
+    const g = await loadModel(loader, url, signal);
     const c = new CardModel();
     cardUniforms.uWear.value ??= wearTexture();
     g.scene.updateMatrixWorld(true);

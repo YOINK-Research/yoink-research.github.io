@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LEDGER } from '../timing';
 import type { Act } from './Act';
 import type { Frame, Stage } from '../Stage';
 import { fontsReady } from '../card/marks';
@@ -16,8 +17,6 @@ export interface ReceiptData {
 }
 
 export const PAPER = new THREE.Color(0xf2f0eb);
-/** Section length in viewport heights and the beats inside it. */
-export const LEDGER = { vh: 4.6, hold: 1.25, arrive: 2.35, leave: 3.45 };
 
 /** The sheet as printed while there is no original. States what is known and leaves the rest blank. */
 function placeholderSheet(d: ReceiptData): HTMLCanvasElement {

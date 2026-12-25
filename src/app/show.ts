@@ -8,15 +8,12 @@ import { Acquisition } from '../stage/acts/Acquisition';
 import { Manifesto } from '../stage/acts/Manifesto';
 import { LABELS, Y1, Y1_BEATS } from '../stage/acts/Y1';
 import { Numbers, NUMBERS } from '../stage/acts/Numbers';
-import { Ledger, LEDGER } from '../stage/acts/Ledger';
+import { LEDGER, type ActId } from '../stage/timing';
+import { Ledger } from '../stage/acts/Ledger';
 import { Supply, SUPPLY, linePosition } from '../stage/acts/Supply';
 import { Desk, DESK } from '../stage/acts/Desk';
 import { CardModel } from '../stage/card/Card';
 import { clamp, damp, easeIn, easeOut, inv, smooth, span } from '../stage/util';
-
-export type ActId = 'manifesto' | 'y1' | 'numbers' | 'ledger' | 'supply' | 'research' | 'ending' | 'coda';
-/** Section lengths in viewport heights. The document's own height is the film's running time. */
-export const LENGTH: Record<Exclude<ActId, 'research' | 'coda'>, number> = { manifesto: 8.6, y1: 11.5, numbers: 8.8, ledger: LEDGER.vh, supply: 11, ending: 6.6 };
 
 /** Reduced motion: the same pictures, held. Scrolling cuts between them. */
 const STILLS: Partial<Record<ActId | 'intro', number[]>> = {
@@ -69,15 +66,21 @@ export class Show {
   private beltV = 0;
   private seq = -1;
   private seated = false;
-  private dead = false;
+  private lifecycle = new AbortController();
+  private compiling = new Set<Promise<unknown>>();
+  private get dead() { return this.lifecycle.signal.aborted; }
   private seek: { id: ActId; p: number } | null = null;
 
-  constructor(canvas: HTMLCanvasElement, private content: Content, private onPhase: (p: Phase) => void, onLost: () => void) {
+  constructor(canvas: HTMLCanvasElement, private content: Content, private onPhase: (p: Phase) => void, private onLost: () => void, private tapToStart = false) {
     const q = new URLSearchParams(location.search);
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches || q.has('still');
-    this.stage = new Stage(canvas, (q.get('tier') as TierName) ?? undefined);
+    this.stage = new Stage(canvas, (q.get('tier') as TierName) ?? (tapToStart ? 'low' : undefined));
     if (q.has('fixed')) this.stage.adaptive = false;
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.dead = true; this.destroy(); onLost(); });
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.destroy();
+      onLost();
+    }, { signal: this.lifecycle.signal });
   }
 
   // ------------------------------------------------------------------------------------------------ start
@@ -87,12 +90,16 @@ export class Show {
     s.resize(...this.size());
     const tl = new THREE.TextureLoader();
     const tex = (u: string) => tl.loadAsync(new URL(u, document.baseURI).href);
-    const model = CardModel.load(new URL(this.content.product.model, document.baseURI).href);
-    const sdf = tex('tex/our-rules.webp').then((t) => { t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; return t; });
+    const model = CardModel.load(new URL(this.content.product.model, document.baseURI).href, this.lifecycle.signal);
+    const [sdf] = await Promise.all([tex('tex/our-rules.webp'), model]);
+    if (this.dead) return;
+    sdf.anisotropy = 8;
+    sdf.colorSpace = THREE.NoColorSpace;
     this.intro = new Acquisition(model);
-    const man = new Manifesto(await sdf);
+    const man = new Manifesto(sdf);
     this.acts.manifesto = man;
     await Promise.all([this.intro.load(s), man.load(s)]); // both bakes happen in the dark
+    if (this.dead) return;
     this.acts.y1 = new Y1(model, man, tex('tex/board.webp'));
     this.acts.numbers = new Numbers();
     this.acts.ledger = new Ledger(Promise.resolve(this.content.receipt), tex('tex/paper.webp'));
@@ -106,7 +113,7 @@ export class Show {
     const jump = /^#(y1|research|numbers|supply)$/.exec(location.hash)?.[1] as ActId | undefined;
     this.raf = requestAnimationFrame(this.tick);
     if (jump === 'research') { this.run(); this.goto(jump, true); void this.loadRest(); } // text does not wait for pictures
-    else if (jump) { await this.loadRest(); this.run(); this.goto(jump, true); }
+    else if (jump) { await this.loadRest(); if (this.dead) return; this.run(); this.goto(jump, true); }
     else { this.lenis.stop(); this.setPhase('idle'); this.litAt = performance.now(); void this.loadRest(); }
   }
 
@@ -114,8 +121,9 @@ export class Show {
   private async loadRest() {
     const s = this.stage;
     for (const id of ['y1', 'numbers', 'ledger', 'supply', 'ending'] as const) {
+      if (this.dead) return;
       const a = this.acts[id];
-      try { await a.load(s); await this.warm(id); } catch (e) { console.warn(`act ${id} failed to load`, e); continue; }
+      try { await a.load(s); if (this.dead) return; await this.warm(id); } catch (e) { console.warn(`act ${id} failed to load`, e); continue; }
       await new Promise((r) => setTimeout(r, 60));
     }
   }
@@ -125,10 +133,15 @@ export class Show {
     const s = this.stage;
     const a = this.acts[id] as Act & { scene?: THREE.Scene; cam?: THREE.Camera };
     const next = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
-    if (a.scene && a.cam) await Promise.race([s.renderer.compileAsync(a.scene, a.cam).catch(() => 0), new Promise((r) => setTimeout(r, 4000))]);
+    if (a.scene && a.cam) {
+      const compile = s.renderer.compileAsync(a.scene, a.cam).catch(() => undefined);
+      this.compiling.add(compile);
+      void compile.then(() => this.compiling.delete(compile));
+      await Promise.race([compile, new Promise((r) => setTimeout(r, 4000))]);
+    }
     for (const p of WARM[id]) {
       await next();
-      if (this.phase === 'run' && this.prev.id === id) return; // already on stage
+      if (this.dead || (this.phase === 'run' && this.prev.id === id)) return; // already on stage
       a.update(this.frame(p, 1, 0.016), s);
       a.render(s);
       s.resetLook();
@@ -158,19 +171,22 @@ export class Show {
   // ------------------------------------------------------------------------------------------------ input
 
   private bind() {
-    addEventListener('resize', this.onResize);
-    addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' && !this.holding) return; this.tx = (e.clientX / innerWidth) * 2 - 1; this.ty = 1 - (e.clientY / innerHeight) * 2; }, { passive: true });
+    const { signal } = this.lifecycle;
+    addEventListener('resize', this.onResize, { signal });
+    addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' && !this.holding) return; this.tx = (e.clientX / innerWidth) * 2 - 1; this.ty = 1 - (e.clientY / innerHeight) * 2; }, { passive: true, signal });
     const pad = $('#hold');
     pad.addEventListener('contextmenu', (e) => e.preventDefault());
-    pad.addEventListener('pointerdown', (e) => { if (e.button) return; try { pad.setPointerCapture(e.pointerId); } catch { /* synthetic */ } this.press(); });
-    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(k, () => this.release());
+    if (!this.tapToStart) {
+      pad.addEventListener('pointerdown', (e) => { if (e.button) return; try { pad.setPointerCapture(e.pointerId); } catch { /* synthetic */ } this.press(); });
+      for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(k, () => this.release());
+    }
     addEventListener('keydown', (e) => {
       if (this.phase === 'run' || e.repeat) { if (this.phase !== 'run' && (e.key === ' ' || e.key === 'Enter')) e.preventDefault(); return; }
       if ((e.key === ' ' || e.key === 'Enter') && !(document.activeElement as HTMLElement)?.matches('#skip, #sound, a')) { e.preventDefault(); this.press(); }
       if (e.key === 'Escape') this.skip();
-    });
-    addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') this.release(); });
-    addEventListener('blur', () => this.release());
+    }, { signal });
+    addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') this.release(); }, { signal });
+    addEventListener('blur', () => this.release(), { signal });
     this.bindSticker();
   }
 
@@ -180,9 +196,9 @@ export class Show {
     this.measure();
   };
 
-  private press() {
+  press() {
     if (this.phase !== 'idle') return;
-    this.holding = true;
+    this.holding = !this.tapToStart;
     this.setPhase('hold');
     if (this.reduced) this.snap();
   }
@@ -304,8 +320,8 @@ export class Show {
   hold(id: ActId, p: number) { this.seek = { id, p }; }
 
   private tick = (now: number) => {
-    this.raf = requestAnimationFrame(this.tick);
     if (this.dead) return;
+    this.raf = requestAnimationFrame(this.tick);
     const ms = now - this.last;
     const dt = Math.min(0.05, ms / 1000);
     this.last = now;
@@ -313,9 +329,15 @@ export class Show {
     if (this.coarse || this.reduced) { this.tx = this.reduced ? 0 : Math.sin(time * 0.37) * 0.55; this.ty = this.reduced ? 0 : Math.sin(time * 0.29 + 1) * 0.35; }
     this.mx = damp(this.mx, this.tx, 5.5, dt);
     this.my = damp(this.my, this.ty, 5.5, dt);
-    if (this.phase === 'run') this.film(now, time, dt);
-    else this.prologue(now, time, Math.min(0.2, ms / 1000));
-    this.stage.measure(ms, dt);
+    try {
+      if (this.phase === 'run') this.film(now, time, dt);
+      else this.prologue(now, time, Math.min(0.2, ms / 1000));
+      this.stage.measure(ms, dt);
+    } catch (e) {
+      console.warn('stage failed', e);
+      this.destroy();
+      this.onLost();
+    }
   };
 
   private frame(p: number, time: number, dt: number, vel = 0): Frame {
@@ -594,5 +616,13 @@ export class Show {
     el.style.opacity = '1';
   }
 
-  destroy() { cancelAnimationFrame(this.raf); this.lenis?.destroy(); }
+  destroy() {
+    if (this.dead) return;
+    this.lifecycle.abort();
+    cancelAnimationFrame(this.raf);
+    this.lenis?.destroy();
+    this.sound.destroy();
+    // Three's compileAsync polls renderer properties even after a context loss.
+    void Promise.allSettled(this.compiling).then(() => this.stage.renderer.dispose());
+  }
 }

@@ -24,8 +24,8 @@ async function read(r: Response): Promise<Uint8Array<ArrayBuffer>> {
   return out;
 }
 
-export async function loadModel(loader: GLTFLoader, url: string): Promise<GLTF> {
-  const r = await fetch(url + SUFFIX);
+export async function loadModel(loader: GLTFLoader, url: string, signal?: AbortSignal): Promise<GLTF> {
+  const r = await fetch(url + SUFFIX, { signal });
   if (!r.ok) throw new Error(`${url}${SUFFIX}: ${r.status}`);
   const raw = await read(r);
   if (!SUFFIX) return loader.parseAsync(raw.buffer, '');

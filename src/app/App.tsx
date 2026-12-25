@@ -3,10 +3,13 @@ import type { Content, Site } from './data';
 import { Logo } from './Logo';
 import { Print } from './Print';
 import { Research } from './Research';
-import { LENGTH, Show } from './show';
+import type { Show } from './show';
+import { LENGTH } from '../stage/timing';
 import { FORWARD_NAMES, REVERSE_NAMES } from '../stage/acts/Supply.names';
 import { Word } from './Word';
 import { received } from '../stage/model';
+
+const instagram = /Instagram/i.test(navigator.userAgent);
 
 /** Letters that can be pulled off the page one by one. */
 const Chars = ({ children }: { children: string }) => <>{[...children].map((c, i) => <span key={i} className="ch">{c === ' ' ? '\u00a0' : c}</span>)}</>;
@@ -16,7 +19,7 @@ function Out({ href, site, children }: { href: string | null; site: Site; childr
   return <span className="nolink" tabIndex={0} data-note={site.pending}>{children}<span className="sr"> ({site.pending.toLowerCase()})</span></span>;
 }
 
-/** Nothing is shown for a normal load. A slow one gets the real number of bytes, not a bar. */
+/** Show a loading message even if the first byte has not arrived. */
 function Received() {
   const [kb, setKb] = useState(0);
   useEffect(() => {
@@ -24,35 +27,63 @@ function Received() {
     const t = setInterval(() => { if (performance.now() - t0 > 1200) setKb(Math.round(received.bytes / 1024)); }, 250);
     return () => clearInterval(t);
   }, []);
-  return kb ? <p id="kb">{kb.toLocaleString('en')} KB RECEIVED</p> : null;
+  return <p id="kb">{kb ? `${kb.toLocaleString('en')} KB RECEIVED` : 'LOADING…'}</p>;
 }
 
 export function App({ content }: { content: Content }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const show = useRef<Show | null>(null);
-  const [gl, setGl] = useState(true);
+  const [gl, setGl] = useState(() => !new URLSearchParams(location.search).has('nogl'));
+  const [tapped, setTapped] = useState(false);
   const [phase, setPhase] = useState('loading');
   const [snd, setSnd] = useState(false);
   const { product: P, research: R, receipt: C, site: S } = content;
 
   useEffect(() => {
-    let s: Show | null = null;
-    try {
-      if (new URLSearchParams(location.search).has('nogl')) throw new Error('disabled');
-      const t = document.createElement('canvas').getContext('webgl2');
-      if (!t) throw new Error('no webgl2');
-      t.getExtension('WEBGL_lose_context')?.loseContext();
-      s = new Show(canvas.current!, content, setPhase, () => setGl(false));
-      show.current = s;
-      (window as unknown as { show: Show }).show = s;
+    if (!gl) {
+      const html = document.documentElement;
+      html.classList.remove('locked', 'paper', 'strip', 'mute', 'branded');
+      html.classList.add('no-gl');
+      delete html.dataset.phase;
+      delete html.dataset.act;
+      return;
+    }
+    // Keep the controls and the stills page usable while Three.js is in flight.
+    let cancelled = false;
+    const debug = window as Window & { show?: Show };
+    void import('./show').then(async ({ Show }) => {
+      if (cancelled) return;
+      const s = new Show(canvas.current!, content, setPhase, () => setGl(false), instagram);
+      show.current = debug.show = s;
       const tool = /^#(fps|bench)$/.exec(location.hash)?.[1];
-      if (tool) void import('./bench').then((m) => s && m.bench(s, tool === 'bench'));
-      s.start().catch((e) => { console.warn('stage failed', e); s?.destroy(); setGl(false); });
-    } catch (e) { console.warn('stage unavailable', e); setGl(false); }
-    return () => s?.destroy();
-  }, [content]);
+      if (tool) void import('./bench').then((m) => { if (!cancelled) m.bench(s, tool === 'bench'); });
+      await s.start();
+    }).catch((e) => {
+      if (cancelled) return;
+      console.warn('stage unavailable', e);
+      setGl(false);
+    });
+    return () => {
+      cancelled = true;
+      show.current?.destroy();
+      show.current = null;
+      delete debug.show;
+    };
+  }, [content, gl]);
 
-  useEffect(() => { if (!gl) { document.documentElement.classList.remove('locked', 'paper', 'strip', 'mute'); document.documentElement.classList.add('no-gl'); } }, [gl]);
+  // A tap during loading counts. A cancelled touch must not reset the pull.
+  useEffect(() => {
+    if (tapped && phase === 'idle') show.current?.press();
+  }, [tapped, phase]);
+
+  const loading = phase === 'loading';
+  const entering = tapped && !loading && phase !== 'run';
+  const showLoading = loading && (!instagram || tapped);
+  useEffect(() => {
+    if (!gl || !instagram || (!loading && !entering)) return;
+    const timer = window.setTimeout(() => setGl(false), loading ? 12000 : 8000);
+    return () => clearTimeout(timer);
+  }, [gl, loading, entering]);
 
   const go = useCallback((id: 'y1' | 'research') => (e: React.MouseEvent) => { e.preventDefault(); show.current?.goto(id); }, []);
   const layout = useCallback(() => { requestAnimationFrame(() => show.current?.measure()); }, []);
@@ -69,14 +100,16 @@ export function App({ content }: { content: Content }) {
       {/* ------------------------------------------------------------ prologue */}
       {phase !== 'run' && (
         <div id="intro">
-          <div id="hold" />
+          {instagram
+            ? <button id="hold" aria-label="Tap to Yoink" onPointerDown={() => setTapped(true)} onClick={() => setTapped(true)} />
+            : <div id="hold" />}
           <p className="tag lean"><Chars>PROPERTY OF PREVIOUS OWNER</Chars><br /><br /><Chars>ASSET NO. 0001</Chars><br /><Chars>STATUS / DECOMMISSIONED</Chars></p>
-          <button id="skip" className="lean" onClick={() => show.current?.skip()}><Chars>SKIP INTRO</Chars></button>
-          <p className="prompt"><span id="holdword" className={phase === 'loading' ? 'wait' : ''}><Chars>HOLD TO YOINK.</Chars></span></p>
-          {phase === 'loading' && <Received />}
+          <button id="skip" className="lean" onClick={() => loading ? setGl(false) : show.current?.skip()}><Chars>SKIP INTRO</Chars></button>
+          <p className="prompt"><span id="holdword" className={showLoading ? 'wait' : ''}><Chars>{instagram ? 'TAP TO YOINK.' : 'HOLD TO YOINK.'}</Chars></span></p>
+          {showLoading && <Received />}
           <svg id="tetherbox" aria-hidden="true"><path id="tether" /></svg>
           <div className="slam" aria-hidden="true"><div className="turn"><div id="yoink"><Word id="yoink" /></div></div></div>
-          <p className="sr" role="status">{phase === 'loading' ? 'Loading.' : phase === 'idle' ? 'Hold the space bar, or press and hold anywhere, to take the accelerator.' : phase === 'slam' ? 'YOINK.' : ''}</p>
+          <p className="sr" role="status">{phase === 'loading' ? 'Loading.' : phase === 'idle' && !instagram ? 'Hold the space bar, or press and hold anywhere, to take the accelerator.' : phase === 'slam' ? 'YOINK.' : ''}</p>
         </div>
       )}
 

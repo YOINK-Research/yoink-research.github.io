@@ -80,6 +80,11 @@ export class Stage {
   constructor(public canvas: HTMLCanvasElement, force?: TierName) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' });
     const r = this.renderer;
+    // All render targets use RGBA16F, including the low tier.
+    if (!r.extensions.has('EXT_color_buffer_float') && !r.extensions.has('EXT_color_buffer_half_float')) {
+      r.dispose();
+      throw new Error('No renderable half-float target');
+    }
     r.outputColorSpace = THREE.LinearSRGBColorSpace;
     r.toneMapping = THREE.NoToneMapping;
     r.autoClear = false;

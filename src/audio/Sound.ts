@@ -9,10 +9,20 @@ export class Sound {
   private motor!: { g: GainNode; o: OscillatorNode; f: BiquadFilterNode; tick: number };
   private paper!: { g: GainNode; f: BiquadFilterNode };
 
+  private visibility = () => {
+    if (this.c) void (document.hidden ? this.c.suspend() : this.on && this.c.resume());
+  };
+
+  destroy() {
+    document.removeEventListener('visibilitychange', this.visibility);
+    void this.c?.close();
+    this.c = null;
+  }
+
   private make() {
     const c = new AudioContext();
     this.c = c;
-    document.addEventListener('visibilitychange', () => { void (document.hidden ? c.suspend() : this.on && c.resume()); });
+    document.addEventListener('visibilitychange', this.visibility);
     this.out = c.createGain();
     this.out.gain.value = 0;
     const lim = c.createDynamicsCompressor();

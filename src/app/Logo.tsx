@@ -1,4 +1,4 @@
-import { WORDS } from '../stage/type';
+import { WORDS } from '../stage/words';
 
 /** The I has been taken out of line. The blue is what it left behind. */
 export function Logo({ full = true }: { full?: boolean }) {

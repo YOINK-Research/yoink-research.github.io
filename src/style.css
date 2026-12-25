@@ -69,11 +69,11 @@ html[data-act='research'] #sound { visibility: hidden; }
 
 /* ---------------------------------------------------------------- 01 acquisition */
 #intro { position: fixed; inset: 0; z-index: 10; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#hold { position: absolute; inset: 0; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#hold { position: absolute; inset: 0; width: 100%; height: 100%; appearance: none; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #intro .ch { display: inline-block; will-change: transform; }
 .tag { position: absolute; left: var(--g); top: var(--g); font: 400 var(--m)/1.5 var(--mono); color: var(--silver); transform-origin: right center; pointer-events: none; }
 #skip { position: absolute; right: 0; top: 0; font: 400 var(--m)/1.5 var(--mono); color: var(--silver); padding: var(--g) var(--g) 18px 28px; }
-#kb { position: absolute; left: 0; right: 0; bottom: calc(var(--g) * 1.6 + 6px); text-align: center; font: 400 var(--m)/1 var(--mono); color: var(--silver); }
+#kb { pointer-events: none; position: absolute; left: 0; right: 0; bottom: calc(var(--g) * 1.6 + 6px); text-align: center; font: 400 var(--m)/1 var(--mono); color: var(--silver); }
 #skip:hover { color: var(--white); }
 .prompt { position: absolute; left: 50%; bottom: calc(var(--g) * 1.6); width: 11.5em; margin-left: -3.98em; font: 1000 clamp(20px, 1.9vw, 32px)/1 var(--disp); white-space: nowrap; pointer-events: none; }
 #holdword { display: inline-block; font-stretch: 100%; letter-spacing: 0; }
