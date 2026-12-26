@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme/banner-still.webp">
+  <img src=".github/readme/banner.webp" alt="거꾸로 도는 공급망. 폐기된 가속기가 분쇄기에서 되돌아 나와 하드웨어 분석, 런타임 개발, 커널 작업을 지난다. START OF LIFE.">
+</picture>
+
 # YOINK Research
 
 THEIR SILICON. OUR RULES. 공식 사이트 소스.
