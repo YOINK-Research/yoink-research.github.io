@@ -37,6 +37,7 @@ function display(g: CanvasRenderingContext2D, s: string, x: number, y: number, p
 /** Wordmark: the I has been taken out of line. What marks its place is the only colour. R mask, G colour mask. */
 function wordmark(g: CanvasRenderingContext2D, x: number, y: number, px: number) {
   g.font = `1000 ${px}px ${DISPLAY}`;
+  (g as unknown as { letterSpacing: string }).letterSpacing = '0px'; // whatever was set before is tracked for its own size
   let cx = x;
   for (const ch of ['Y', 'O', 'I', 'N', 'K']) {
     const w = g.measureText(ch).width;
@@ -65,7 +66,7 @@ export function engravingPlateau() {
   g.font = `400 30px ${MONO}`;
   (g as unknown as { letterSpacing: string }).letterSpacing = '1px';
   const rows = ['RESEARCH PLATFORM', 'FIRST GENERATION', 'SEOUL'];
-  rows.forEach((s, i) => g.fillText(s, 142, 866 + i * 42));
+  rows.forEach((s, i) => g.fillText(s, 259, 866 + i * 42)); // under the stem of the Y: at the left edge the screw head covers it
   g.fillText('UNIT 01 / 04', 1080, 950);
   g.fillRect(1080, 880, 262, 3);
   return tex(c);
