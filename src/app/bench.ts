@@ -7,7 +7,7 @@ import type { Show } from './show';
 export function bench(show: Show, auto: boolean) {
   const out = document.createElement('pre');
   out.id = 'bench';
-  out.style.cssText = 'position:fixed;left:0;bottom:0;z-index:40;margin:0;padding:10px 14px;background:#080808;color:#f2f0eb;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre';
+  out.style.cssText = 'position:fixed;left:0;bottom:0;z-index:40;margin:0;padding:10px 14px;background:var(--carbon);color:var(--white);font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre';
   document.body.append(out);
   const st = show.stage;
   const per = new Map<string, number[]>();

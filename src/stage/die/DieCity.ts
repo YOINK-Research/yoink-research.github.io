@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLSL } from 'virtual:design';
 import type { Stage } from '../Stage';
 import { buildFloorplan } from './floorplan';
 
@@ -41,7 +42,7 @@ export class DieCity {
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float line(float x, float w){ float f = fwidth(x) + 1e-5; float d = abs(fract(x) - .5); float k = smoothstep(.5 * w + f * .5, .5 * w - f * .5, d); return mix(k, w, smoothstep(.35, .9, f)); }
       float letters(vec2 xz){ vec2 uv = xz / 100. + .5; float s = texture2D(uText, vec2(uv.x, 1. - uv.y)).r; float f = fwidth(s) * .75 + 1e-4; return smoothstep(.5 - f, .5 + f, s); }
-      vec3 finish(vec3 c, vec3 w){ float d = distance(w, uCam); c = mix(uFogCol, c, exp(-pow(d * uFog, 1.6))); return mix(c * exp2(uWhite * 7.), vec3(.8879, .8714, .8308) / .69, smoothstep(.55, 1., uWhite)); }
+      vec3 finish(vec3 c, vec3 w){ float d = distance(w, uCam); c = mix(uFogCol, c, exp(-pow(d * uFog, 1.6))); return mix(c * exp2(uWhite * 7.), ${GLSL.white} / .69, smoothstep(.55, 1., uWhite)); }
     `;
     this.mat = new THREE.ShaderMaterial({
       uniforms: this.shared,
@@ -123,7 +124,7 @@ export class DieCity {
       uniforms: { uHead: { value: 0 }, uTail: { value: 0 }, uGain: { value: 1 }, uPx: { value: 0.001 } },
       // half-width in world units tracks distance, so the line stays a hairline at any altitude
       vertexShader: `attribute float len; attribute vec2 side; varying float vL; uniform float uPx; void main(){ vL = len; vec4 c = projectionMatrix * viewMatrix * vec4(position, 1.); float w = clamp(c.w * uPx, .012, .14); gl_Position = projectionMatrix * viewMatrix * vec4(position + vec3(side.x, 0., side.y) * w, 1.); }`,
-      fragmentShader: `varying float vL; uniform float uHead, uGain; void main(){ if (vL > uHead) discard; float k = smoothstep(uHead - 4., uHead, vL); vec3 c = mix(vec3(0., .150, .250), vec3(0., .323, .539), k); gl_FragColor = vec4(c * uGain, 1.); }`,
+      fragmentShader: `varying float vL; uniform float uHead, uGain; void main(){ if (vL > uHead) discard; float k = smoothstep(uHead - 4., uHead, vL); vec3 c = mix(${GLSL.peacock}, ${GLSL.electric}, k); gl_FragColor = vec4(c * uGain, 1.); }`,
     });
     const ribbon = new THREE.Mesh(pg, this.pathMat);
     ribbon.frustumCulled = false;

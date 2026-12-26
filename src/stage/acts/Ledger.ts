@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { COLOR } from 'virtual:design';
 import { LEDGER } from '../timing';
 import type { Act } from './Act';
 import type { Frame, Stage } from '../Stage';
@@ -16,7 +17,7 @@ export interface ReceiptData {
   placeholder: { title: string; known: [string, string][]; missing: string[]; missingLabel: string; note: string[] };
 }
 
-export const PAPER = new THREE.Color(0xf2f0eb);
+export const PAPER = new THREE.Color(COLOR.white);
 
 /** The sheet as printed while there is no original. States what is known and leaves the rest blank. */
 function placeholderSheet(d: ReceiptData): HTMLCanvasElement {

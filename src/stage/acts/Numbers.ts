@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLSL } from 'virtual:design';
 import type { Act } from './Act';
 import type { Frame, Stage } from '../Stage';
 import { WORDS, glyphShapes } from '../type';
@@ -28,7 +29,7 @@ export class Numbers implements Act {
       uniforms: this.u,
       vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */ `varying vec3 vW; uniform vec3 uCam; uniform float uReach;
-        void main(){ float d = uCam.z - vW.z; float f = exp(-pow(max(d, 0.) / (92. * uReach), 2.2)); vec3 c = vec3(.8879, .8714, .8308) * 1.09; gl_FragColor = vec4(c * f, 1.); }`,
+        void main(){ float d = uCam.z - vW.z; float f = exp(-pow(max(d, 0.) / (92. * uReach), 2.2)); vec3 c = ${GLSL.white} * 1.09; gl_FragColor = vec4(c * f, 1.); }`,
     });
     const wall = new THREE.ShaderMaterial({
       uniforms: this.u,

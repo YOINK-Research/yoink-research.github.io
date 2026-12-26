@@ -9,13 +9,14 @@ import { Numbers } from './stage/acts/Numbers';
 import { Ledger } from './stage/acts/Ledger';
 import { Supply } from './stage/acts/Supply';
 import { Desk } from './stage/acts/Desk';
+import 'virtual:design.css';
 import './style.css';
 import type { Act } from './stage/acts/Act';
 
 const q = new URLSearchParams(location.search);
 const cv = document.createElement('canvas');
 cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;display:block';
-document.body.style.cssText = 'margin:0;background:#080808';
+document.body.style.cssText = 'margin:0;background:var(--carbon)';
 document.body.append(cv);
 const stage = new Stage(cv, (q.get('tier') as TierName) ?? 'mid');
 stage.adaptive = false;

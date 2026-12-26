@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { COLOR } from 'virtual:design';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
@@ -8,8 +9,8 @@ export type Axis = 'x' | 'y' | 'z';
 
 /** Two inks. Swap them and the whole drawing becomes its own negative. */
 export class Inks {
-  paper = new THREE.Color(0xf2f0eb);
-  ink = new THREE.Color(0x080808);
+  paper = new THREE.Color(COLOR.white);
+  ink = new THREE.Color(COLOR.carbon);
   fill: THREE.ShaderMaterial;
   solid: THREE.MeshBasicMaterial;
   line = new LineMaterial({ linewidth: 1.3, worldUnits: false });
@@ -26,8 +27,8 @@ export class Inks {
     this.set(false);
   }
   set(negative: boolean) {
-    const a = new THREE.Color(0xf2f0eb);
-    const b = new THREE.Color(0x080808);
+    const a = new THREE.Color(COLOR.white);
+    const b = new THREE.Color(COLOR.carbon);
     this.paper.copy(negative ? b : a);
     this.ink.copy(negative ? a : b);
     this.line.color.copy(this.ink);

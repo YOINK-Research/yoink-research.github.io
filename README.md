@@ -29,6 +29,17 @@ npm run build:artifact   # claude.ai 아티팩트용. .glb를 받지 않는 호�
 
 모델 규격: 1 단위 = 100 mm, x 길이, y 위(방열판 쪽), z 앞(PCIe 단자 쪽). 원점은 XPU 패키지 중심의 PCB 윗면. 노드 이름은 `부품.재질`입니다. 부품은 `heatsink shroud bracket tim xpu hbm pcb connector backplate`, 재질은 `src/stage/card/Card.ts`의 `MATS`에 있습니다. 정점 색은 R = 차폐광, G = 모서리 마모, B = 임의값.
 
+## 디자인 시스템
+
+색, 글자 크기, 간격, 선 굵기는 Claude에 있는 YOINK Research 디자인 시스템에서 정합니다. `design/tokens.json`은 그 시스템의 `tokens.json` 사본이고, `scripts/design.ts`가 빌드할 때 이 파일을 CSS 변수와 3D 장면의 색으로 바꿉니다. 사이트 코드에는 값을 직접 적지 않습니다.
+
+- **값을 바꿀 때:** 디자인 시스템에서 고친 뒤 새 `tokens.json`으로 `design/tokens.json`을 덮어쓰고 푸시합니다. 이 파일만 따로 고치면 두 곳이 어긋납니다.
+- **CSS에서:** `var(--ink)`, `var(--fluid-margin)`, `font: var(--type-entry)`, `letter-spacing: var(--track-entry)`
+- **장면에서:** `import { COLOR, GLSL } from 'virtual:design'`
+- **바탕:** `data-theme="carbon"`, `data-theme="paper"`. `html.paper`도 Paper로 칩니다.
+- `src/style.css`가 쓰는 토큰이 `design/tokens.json`에 없으면 빌드가 멈추고 배포되지 않습니다.
+- **자동으로 따라가지 않는 것:** 글꼴 파일, 레터링 외곽선(`src/stage/type-data.json`), 카드와 다이의 재질, 정지 이미지(`public/stills`). 색을 바꾸면 정지 이미지는 `node assets-src/stills.mjs`로 다시 찍습니다.
+
 ## 임시 자료와 확인된 자료
 
 | 항목 | 상태 |
@@ -44,6 +55,7 @@ npm run build:artifact   # claude.ai 아티팩트용. .glb를 받지 않는 호�
 ## 구조
 
 ```
+design       디자인 시스템 토큰의 사본
 src/app      화면 진행(show.ts), 페이지 레이어, 연구 인덱스, WebGL 없는 판(Print.tsx)
 src/stage    렌더러(Stage.ts)와 장면(acts/)
 src/audio    합성음. 기본 꺼짐

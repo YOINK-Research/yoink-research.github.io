@@ -166,9 +166,9 @@ export function App({ content }: { content: Content }) {
         <section data-act="supply" style={{ height: `${LENGTH.supply * 100}svh` }}>
           <div className="sr"><h2>Our supply chain runs backwards.</h2><ol>{FORWARD_NAMES.map((n) => <li key={n}>{n}</li>)}</ol><p>End of life is struck out. The belt reverses.</p><ol>{REVERSE_NAMES.map((n) => <li key={n}>{n}</li>)}</ol><p>Start of life. Your depreciation is our R&amp;D budget.</p></div>
         </section>
-        <section data-act="research" id="research"><Research r={R} onLayout={layout} /></section>
+        <section data-act="research" id="research" data-theme="paper"><Research r={R} onLayout={layout} /></section>
         <section data-act="ending" style={{ height: `${LENGTH.ending * 100}svh` }}><div className="sr"><p>The studio was a sheet of black paper on a desk. All of this started with four used accelerators.</p></div></section>
-        <section data-act="coda" id="coda">
+        <section data-act="coda" id="coda" data-theme="carbon">
           <p className="motto" role="img" aria-label="THEIR SILICON. OUR RULES."><Word id="their" /><Word id="silicon" /><Word id="our" /><Word id="rules" /></p>
           <footer>
             <p>YOINK RESEARCH<br />DEPARTMENT OF UNINTENDED APPLICATIONS</p>

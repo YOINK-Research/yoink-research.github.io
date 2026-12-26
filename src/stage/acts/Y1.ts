@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { COLOR, GLSL } from 'virtual:design';
 import type { Act } from './Act';
 import type { Frame, Stage } from '../Stage';
 import type { Card, CardModel, PartName } from '../card/Card';
@@ -29,7 +30,7 @@ export function engraved(): Record<string, Partial<Surface>> {
   return {
     'heatsink.alu': {
       uniforms: { uMark: { value: plateau } }, defs: 'uniform sampler2D uMark;',
-      extra: `if (vObjN.y > .9 && vObj.y > .346 && vObj.x > -.34 && vObj.x < .4 && abs(vObj.z) < .262) { vec3 k = texture2D(uMark, vec2((vObj.x + .34) / .74, .5 - vObj.z / .524)).rgb; float e = k.r * (.86 + .2 * wr2.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.052), e); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0., .150, .250), k.g); metalnessFactor = mix(metalnessFactor, .15, max(e, k.g)); roughnessFactor = mix(roughnessFactor, .72, max(e, k.g * .7)); }`,
+      extra: `if (vObjN.y > .9 && vObj.y > .346 && vObj.x > -.34 && vObj.x < .4 && abs(vObj.z) < .262) { vec3 k = texture2D(uMark, vec2((vObj.x + .34) / .74, .5 - vObj.z / .524)).rgb; float e = k.r * (.86 + .2 * wr2.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.052), e); diffuseColor.rgb = mix(diffuseColor.rgb, ${GLSL.peacock}, k.g); metalnessFactor = mix(metalnessFactor, .15, max(e, k.g)); roughnessFactor = mix(roughnessFactor, .72, max(e, k.g * .7)); }`,
     },
   };
 }
@@ -74,7 +75,7 @@ export class Y1 implements Act {
       },
       'backplate.plate': {
         uniforms: { uBack: { value: back } }, defs: 'uniform sampler2D uBack;',
-        extra: `if (vObjN.y < -.9) { vec2 q = (vec2(vObj.x, vObj.z) - vec2(${STICKER.x}, ${STICKER.z.toFixed(1)})) / vec2(${(STICKER.w * 1.08).toFixed(4)}, ${(STICKER.h * 1.12).toFixed(4)}) + .5; if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { vec3 k = texture2D(uBack, q).rgb; float in_ = step(.045, q.x) * step(q.x, .955) * step(.06, q.y) * step(q.y, .94); diffuseColor.rgb *= mix(1., .93, in_); roughnessFactor += in_ * .035; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24), k.b * .55); roughnessFactor = mix(roughnessFactor, .8, k.b * .7); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.04), k.r); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0., .150, .250), k.g); metalnessFactor = mix(metalnessFactor, .1, k.r); roughnessFactor = mix(roughnessFactor, .66, k.r); } }`,
+        extra: `if (vObjN.y < -.9) { vec2 q = (vec2(vObj.x, vObj.z) - vec2(${STICKER.x}, ${STICKER.z.toFixed(1)})) / vec2(${(STICKER.w * 1.08).toFixed(4)}, ${(STICKER.h * 1.12).toFixed(4)}) + .5; if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { vec3 k = texture2D(uBack, q).rgb; float in_ = step(.045, q.x) * step(q.x, .955) * step(.06, q.y) * step(q.y, .94); diffuseColor.rgb *= mix(1., .93, in_); roughnessFactor += in_ * .035; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24), k.b * .55); roughnessFactor = mix(roughnessFactor, .8, k.b * .7); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.04), k.r); diffuseColor.rgb = mix(diffuseColor.rgb, ${GLSL.peacock}, k.g); metalnessFactor = mix(metalnessFactor, .1, k.r); roughnessFactor = mix(roughnessFactor, .66, k.r); } }`,
       },
     });
     this.scene.add(this.card.root, this.rig);
@@ -99,7 +100,7 @@ export class Y1 implements Act {
     this.card.parts.backplate.add(this.sticker.mesh);
 
     // type hangs in camera space, behind the card
-    const tm = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(0.8879 / 0.93, 0.8714 / 0.93, 0.8308 / 0.93, THREE.LinearSRGBColorSpace) });
+    const tm = new THREE.MeshBasicMaterial({ color: new THREE.Color(COLOR.white).multiplyScalar(1 / 0.93) });
     this.tIntro = new THREE.Mesh(wordGeometry('introducing', 10), tm);
     this.tY1 = new THREE.Mesh(wordGeometry('y1', 20), tm);
     this.tIntro.frustumCulled = this.tY1.frustumCulled = false;
